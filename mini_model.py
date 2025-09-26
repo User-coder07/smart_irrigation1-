@@ -1,9 +1,8 @@
-
-# Smart Irrigation Classification - Optimized
+# ---------------------------
+# Smart Irrigation Classification - Single Model with 2x2 Confusion Matrix
 # ---------------------------
 
 import pandas as pd
-import numpy as np
 from sklearn.model_selection import train_test_split, RandomizedSearchCV
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestClassifier
@@ -19,30 +18,17 @@ data = pd.read_csv("smart_irrigation.csv")
 # ---------------------------
 # 2. Convert temperature ranges to numeric
 # ---------------------------
-def convert_temp_range(temp):
-    try:
-        if '-' in str(temp):
-            parts = temp.split('-')
-            return (float(parts[0]) + float(parts[1])) / 2
-        else:
-            return float(temp)
-    except:
-        return 0
-
-data['TEMPERATURE'] = data['TEMPERATURE'].apply(convert_temp_range)
+data['TEMPERATURE'] = data['TEMPERATURE'].astype(str).str.replace(' ', '')
+data['TEMPERATURE'] = data['TEMPERATURE'].str.split('-').apply(lambda x: sum([float(i) for i in x])/len(x) if len(x)>1 else float(x[0]))
 
 # ---------------------------
 # 3. Convert water requirement to categories
 # ---------------------------
-def categorize_water(w):
-    if w < 5:
-        return "Low"
-    elif w <= 10:
-        return "Medium"
-    else:
-        return "High"
-
-data['Water_Class'] = data['WATER REQUIREMENT'].apply(categorize_water)
+data['Water_Class'] = pd.cut(
+    data['WATER REQUIREMENT'],
+    bins=[-1, 5, 10, data['WATER REQUIREMENT'].max()+1],
+    labels=['Low','Medium','High']
+)
 
 # ---------------------------
 # 4. Features and target
@@ -50,23 +36,16 @@ data['Water_Class'] = data['WATER REQUIREMENT'].apply(categorize_water)
 X = data.drop(['WATER REQUIREMENT', 'Water_Class'], axis=1)
 y = data['Water_Class']
 
-# One-hot encode categorical columns
-categorical_cols = X.select_dtypes(include='object').columns.tolist()
-X = pd.get_dummies(X, columns=categorical_cols, drop_first=True)
-
-# Scale numeric features
-scaler = StandardScaler()
-X_scaled = scaler.fit_transform(X)
+X = pd.get_dummies(X, drop_first=True)
+X_scaled = StandardScaler().fit_transform(X)
 
 # ---------------------------
 # 5. Train-test split
 # ---------------------------
-X_train, X_test, y_train, y_test = train_test_split(
-    X_scaled, y, test_size=0.2, random_state=42, shuffle=True
-)
+X_train, X_test, y_train, y_test = train_test_split(X_scaled, y, test_size=0.2, random_state=42, shuffle=True)
 
 # ---------------------------
-# 6. Random Forest with Randomized Search (Faster)
+# 6. Random Forest with Randomized Search
 # ---------------------------
 param_grid = {
     'n_estimators': [100, 200],
@@ -79,38 +58,45 @@ param_grid = {
 rf_random = RandomizedSearchCV(
     RandomForestClassifier(random_state=42),
     param_distributions=param_grid,
-    n_iter=10,        # number of random parameter combinations
-    cv=3,             # fewer folds to speed up
+    n_iter=10,
+    cv=3,
     scoring='accuracy',
     random_state=42
 )
 
 rf_random.fit(X_train, y_train)
 best_rf = rf_random.best_estimator_
-y_pred_rf = best_rf.predict(X_test)
+y_pred = best_rf.predict(X_test)
 
 # ---------------------------
 # 7. Evaluation Metrics
 # ---------------------------
 print("Random Forest Best Params:", rf_random.best_params_)
-print("Random Forest Accuracy:", accuracy_score(y_test, y_pred_rf))
-print("Precision (macro):", precision_score(y_test, y_pred_rf, average='macro'))
-print("Recall (macro):", recall_score(y_test, y_pred_rf, average='macro'))
-print("F1-score (macro):", f1_score(y_test, y_pred_rf, average='macro'))
-print("\nClassification Report:\n", classification_report(y_test, y_pred_rf))
+print("Accuracy:", accuracy_score(y_test, y_pred))
+print("Precision (macro):", precision_score(y_test, y_pred, average='macro'))
+print("Recall (macro):", recall_score(y_test, y_pred, average='macro'))
+print("F1-score (macro):", f1_score(y_test, y_pred, average='macro'))
+print("\nClassification Report:\n", classification_report(y_test, y_pred))
 
 # ---------------------------
-# 8. Confusion Matrix
+# 8.  Confusion Matrix (Low vs High)
 # ---------------------------
-cm = confusion_matrix(y_test, y_pred_rf, labels=['Low','High'])
-plt.figure(figsize=(6,5))
-sns.heatmap(cm, annot=True, fmt='d', cmap='Greens',
+mask = y_test.isin(['Low','High'])
+y_test_2class = y_test[mask]
+y_pred_2class = y_pred[mask]
+
+cm = confusion_matrix(y_test_2class, y_pred_2class, labels=['Low','High'])
+
+plt.figure(figsize=(5,4))
+sns.heatmap(cm, annot=True, fmt='d', cmap='Blues',
             xticklabels=['Low','High'],
             yticklabels=['Low','High'])
 plt.xlabel('Predicted')
 plt.ylabel('Actual')
-plt.title('Random Forest Confusion Matrix')
+plt.title('Confusion Matrix (Low vs High)')
 plt.show()
+
+print("Confusion Matrix:\n", cm)
 
 # ---------------------------
 # 9. Feature Importance
@@ -125,6 +111,3 @@ plt.bar(range(len(importances)), importances[indices], align='center')
 plt.xticks(range(len(importances)), [feature_names[i] for i in indices], rotation=90)
 plt.tight_layout()
 plt.show()
-
-# ---------------------------   now exaplain my model worlikng flow in thory form   
-
