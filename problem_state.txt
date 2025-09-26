@@ -1,0 +1,40 @@
+Problem Statement:
+Efficient water management is crucial in agriculture, especially in areas where water is scarce. Farmers often rely on traditional methods to decide irrigation schedules, which can lead to overwatering or underwatering, negatively affecting crop yield and wasting resources.
+
+The goal of this project is to classify the daily water requirement of crops into three categories:
+
+Low
+
+Medium
+
+High
+
+The classification is based on various environmental and crop-specific features:
+
+Soil type and moisture
+
+Crop type
+
+Temperature and humidity
+
+Rainfall
+
+Using a Random Forest classifier and machine learning techniques, the system predicts the water requirement category for optimal irrigation planning.
+
+Objectives:
+
+Build a machine learning model to classify water requirement levels.
+
+Evaluate model performance using accuracy, precision, recall, and F1-score.
+
+Identify the most important features affecting water requirement.
+
+Provide actionable insights for farmers to optimize water usage.
+
+Impact:
+
+Reduces water wastage
+
+Improves crop yield
+
+Supports sustainable, data-driven irrigation decisions
